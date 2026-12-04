@@ -3,6 +3,9 @@ name: TCFD Dispatch (Windows)
 # Builds the TCFD Dispatch desktop app (Resgrid Dispatch, Electron) as a Windows installer and publishes it
 # as the latest GitHub release, so the dispatch PC can always fetch
 # https://github.com/Mjsff4/dispatch/releases/latest/download/TCFD-Dispatch-Setup.exe
+#
+# Two jobs: the web export runs on Linux (on the Windows runner Node crashed with an access violation as
+# `expo export` finished), then the Windows runner only packages that output with electron-builder.
 
 on:
   push:
@@ -18,16 +21,49 @@ concurrency:
   group: tcfd-windows
   cancel-in-progress: true
 
+env:
+  APP_ENV: production
+  # Without this the app talks to Resgrid's QA server (env.js default).
+  DISPATCH_BASE_API_URL: https://api.resgrid.com
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+
 jobs:
-  build:
-    runs-on: windows-latest
-    timeout-minutes: 90
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
-      APP_ENV: production
-      # Without this the app talks to Resgrid's QA server (env.js default).
-      DISPATCH_BASE_API_URL: https://api.resgrid.com
-      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
-      NODE_OPTIONS: --max-old-space-size=8192
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --network-timeout 600000
+
+      - name: Set the version
+        # Electron needs MAJOR.MINOR.PATCH; env.js reads it for the app's own version.
+        run: npm pkg set version="1.${{ github.run_number }}.0"
+
+      - name: Export the web app
+        run: yarn web:build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+
+  windows:
+    needs: web
+    runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,12 +79,16 @@ jobs:
 
       - name: Set the version
         shell: bash
-        # Electron needs MAJOR.MINOR.PATCH.
         run: npm pkg set version="1.${{ github.run_number }}.0"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist/
 
       - name: Build the Windows installer
         shell: bash
-        run: yarn electron:pack
+        run: npx electron-builder --win -c.extraMetadata.main=electron/main.js
 
       - name: Find the installer
         id: exe
