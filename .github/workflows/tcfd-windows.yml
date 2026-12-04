@@ -1,0 +1,70 @@
+name: TCFD Dispatch (Windows)
+
+# Builds the TCFD Dispatch desktop app (Resgrid Dispatch, Electron) as a Windows installer and publishes it
+# as the latest GitHub release, so the dispatch PC can always fetch
+# https://github.com/Mjsff4/dispatch/releases/latest/download/TCFD-Dispatch-Setup.exe
+
+on:
+  push:
+    branches: [tcfd]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tcfd-windows
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      APP_ENV: production
+      # Without this the app talks to Resgrid's QA server (env.js default).
+      DISPATCH_BASE_API_URL: https://api.resgrid.com
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --network-timeout 600000
+
+      - name: Set the version
+        shell: bash
+        # Electron needs MAJOR.MINOR.PATCH.
+        run: npm pkg set version="1.${{ github.run_number }}.0"
+
+      - name: Build the Windows installer
+        shell: bash
+        run: yarn electron:pack
+
+      - name: Find the installer
+        id: exe
+        shell: bash
+        run: |
+          ls -la dist/electron
+          test -f dist/electron/TCFD-Dispatch-Setup.exe
+          echo "file=dist/electron/TCFD-Dispatch-Setup.exe" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tcfd-win-b${{ github.run_number }}
+          name: TCFD Dispatch for Windows, build ${{ github.run_number }}
+          make_latest: true
+          body: |
+            TCFD Dispatch (Resgrid Dispatch desktop app for Terra Cotta FD), Windows installer. Commit ${{ github.sha }}.
+            Not code-signed: Windows SmartScreen will ask; choose "More info" then "Run anyway".
+          files: ${{ steps.exe.outputs.file }}

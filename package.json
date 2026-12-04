@@ -54,7 +54,7 @@
     "docker:logs": "docker-compose logs -f"
   },
   "build": {
-    "appId": "com.resgrid.dispatch",
+    "appId": "org.terracottafd.dispatch",
     "protocols": [
       {
         "name": "Resgrid Dispatch",
@@ -63,7 +63,7 @@
         ]
       }
     ],
-    "productName": "Resgrid Dispatch",
+    "productName": "TCFD Dispatch",
     "publish": null,
     "directories": {
       "output": "dist/electron"
@@ -93,6 +93,12 @@
       "target": [
         "AppImage"
       ]
+    },
+    "nsis": {
+      "artifactName": "TCFD-Dispatch-Setup.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "TCFD Dispatch"
     }
   },
   "dependencies": {
