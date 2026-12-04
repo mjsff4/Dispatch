@@ -2,6 +2,7 @@ const { app, BrowserWindow, protocol, net, Notification, ipcMain, session, shell
 const { registerSsoLoopback } = require('./sso-loopback');
 const { registerLegacySso } = require('./legacy-sso');
 const { registerPushReceiver } = require('./push-receiver');
+const fs = require('fs');
 const path = require('path');
 const url = require('url');
 
@@ -221,8 +222,10 @@ function createWindow() {
         mainWindow.loadURL('http://localhost:8081');
         mainWindow.webContents.openDevTools();
     } else {
-        console.log('Loading app://./index.html');
-        mainWindow.loadURL('app://./index.html');
+        // TCFD build: open at the app's root. Loading "/index.html" made the router look for a screen named
+        // "index.html" and show its not-found page ("this screen doesn't exist") on every launch.
+        console.log('Loading app://./');
+        mainWindow.loadURL('app://./');
     }
 }
 
@@ -299,9 +302,16 @@ app.whenReady().then(() => {
                 return new Response('Forbidden', { status: 403 });
             }
 
-            const resolvedPath = path.resolve(distPath, path.normalize(filePath));
+            let resolvedPath = path.resolve(distPath, path.normalize(filePath));
             if (resolvedPath !== distPath && !resolvedPath.startsWith(distPath + path.sep)) {
                 return new Response('Forbidden', { status: 403 });
+            }
+
+            // TCFD build: a screen's own address (app://./call/123 after a reload) is not a file; serve the
+            // exported page for it, or the app shell, so the router opens that screen. Real files are unchanged.
+            if (!fs.existsSync(resolvedPath) && !path.extname(resolvedPath)) {
+                const exportedPage = resolvedPath + '.html';
+                resolvedPath = fs.existsSync(exportedPage) ? exportedPage : path.join(distPath, 'index.html');
             }
 
             return net.fetch(url.pathToFileURL(resolvedPath).toString());

@@ -25,6 +25,9 @@ env:
   APP_ENV: production
   # Without this the app talks to Resgrid's QA server (env.js default).
   DISPATCH_BASE_API_URL: https://api.resgrid.com
+  # TCFD's own public Mapbox token, from the repository secret TCFD_MAPBOX_PUBKEY (Settings > Secrets and
+  # variables > Actions). The app uses the token from the Resgrid config when Mapbox accepts it, else this one.
+  DISPATCH_MAPBOX_PUBKEY: ${{ secrets.TCFD_MAPBOX_PUBKEY }}
   SENTRY_DISABLE_AUTO_UPLOAD: 'true'
 
 jobs:
