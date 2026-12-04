@@ -4,7 +4,7 @@ name: TCFD Dispatch (Windows)
 # as the latest GitHub release, so the dispatch PC can always fetch
 # https://github.com/Mjsff4/dispatch/releases/latest/download/TCFD-Dispatch-Setup.exe
 #
-# Two jobs: the web export runs on Linux (on the Windows runner Node crashed with an access violation as
+# Two jobs (Mapbox token from the TCFD_MAPBOX_PUBKEY secret): the web export runs on Linux (on the Windows runner Node crashed with an access violation as
 # `expo export` finished), then the Windows runner only packages that output with electron-builder.
 
 on:
